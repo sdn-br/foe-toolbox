@@ -43,8 +43,23 @@
 	border-radius: 4px;
 	border: 1px solid var(--black-65);
 	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 4px;
+}
+.optimized-city-controls .controls-row {
+	display: flex;
 	align-items: center;
 	gap: 8px;
+}
+.optimized-city-controls .saved-plan {
+	white-space: nowrap;
+	color: var(--sunflower);
+}
+.optimized-city-controls .delete-plan {
+	margin-left: 4px;
+	cursor: pointer;
+	font-weight: bold;
 }
 .optimized-city-controls input[type="range"] {
 	width: 100px;
@@ -61,6 +76,53 @@
 .optimized-city-controls .control-toggle input[type="checkbox"] {
 	cursor: pointer;
 	margin: 0;
+}
+.optimized-city-controls .reserve-input {
+	width: 3.5em;
+	padding: 0 3px;
+}
+.optimized-city-controls .reserve-input:disabled {
+	opacity: 0.5;
+}
+.optimized-city-controls .optimize-options-btn {
+	padding: 0 6px;
+	line-height: 1.4;
+}
+.optimized-city-controls .optimize-options-btn.open {
+	color: var(--sunflower);
+}
+.optimized-city-controls .optimize-options {
+	display: flex;
+	align-self: stretch;
+	justify-content: flex-end;
+	gap: 20px;
+	padding-top: 4px;
+	border-top: 1px solid var(--black-65);
+	text-align: left;
+}
+.optimized-city-controls .optimize-options.closed {
+	display: none;
+}
+.optimized-city-controls .options-group {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+.optimized-city-controls .options-group .control-toggle {
+	margin-left: 0;
+}
+.optimized-city-controls .options-group select {
+	margin-left: 4px;
+}
+.optimized-city-controls .keep-list-btn {
+	align-self: flex-start;
+	white-space: nowrap;
+}
+.optimized-city-controls .options-note {
+	max-width: 190px;
+	margin-top: 4px;
+	opacity: 0.7;
+	font-size: 0.9em;
 }
 .optimized-city-controls .recalc-btn {
 	margin-left: 8px;
@@ -162,16 +224,125 @@ body.foe-helper-popup #CityBuilderBox .window-body {
 body.foe-helper-popup #CityBuilderBox .map-grid-wrapper {
 	transform-origin: 0 0;
 }
-/* box listing the buildings the optimizer could not fit into the layout */
-#CityBuilderUnplacedBox {
-	width: 320px;
+/* form for picking the buildings the optimizer always keeps */
+#CityBuilderKeepBox {
+	width: 380px;
+	height: 60vh;
+	display: flex;
+	flex-direction: column;
 }
-#CityBuilderUnplacedBox .unplaced-hint {
+#CityBuilderKeepBox .window-body {
+	height: auto;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+}
+#CityBuilderKeepBox .keep-hint {
 	padding: 6px 8px;
 	font-style: italic;
 }
+#CityBuilderKeepBox .keep-search {
+	display: block;
+	width: calc(100% - 16px);
+	margin: 0 8px 6px;
+}
+#CityBuilderKeepBox .keep-table td,
+#CityBuilderKeepBox .keep-table th {
+	padding: 3px 8px;
+}
+#CityBuilderKeepBox .keep-table tbody tr {
+	cursor: pointer;
+}
+#CityBuilderKeepBox .keep-table tr.kept td {
+	color: var(--sunflower);
+}
+/* box listing the buildings the optimizer could not fit into the layout */
+#CityBuilderUnplacedBox {
+	width: 320px;
+	max-height: 60vh;
+	display: flex;
+	flex-direction: column;
+}
+#CityBuilderUnplacedBox.sized {
+	max-height: none;
+}
+#CityBuilderUnplacedBox .window-body {
+	height: auto;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+}
+#CityBuilderUnplacedBox .unplaced-section + .unplaced-section {
+	margin-top: 4px;
+}
+#CityBuilderUnplacedBox .unplaced-section-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 8px;
+	cursor: pointer;
+	font-weight: bold;
+	background-color: var(--black-65);
+	border-top: 1px solid var(--sunflower);
+	user-select: none;
+}
+#CityBuilderUnplacedBox .unplaced-section-head:hover {
+	background-color: var(--black-75, rgba(0, 0, 0, 0.75));
+}
+#CityBuilderUnplacedBox .unplaced-section-head .chevron {
+	width: 0;
+	height: 0;
+	border-left: 5px solid transparent;
+	border-right: 5px solid transparent;
+	border-top: 6px solid var(--sunflower);
+	transition: transform 0.15s;
+	flex: none;
+}
+#CityBuilderUnplacedBox .unplaced-section.closed .chevron {
+	transform: rotate(-90deg);
+}
+#CityBuilderUnplacedBox .unplaced-section-head .section-title {
+	flex: 1 1 auto;
+}
+#CityBuilderUnplacedBox .unplaced-section-head .section-count {
+	min-width: 20px;
+	padding: 0 6px;
+	border-radius: 9px;
+	text-align: center;
+	font-size: 11px;
+	line-height: 18px;
+	color: #000;
+	background-color: var(--sunflower);
+}
+#CityBuilderUnplacedBox .unplaced-section.closed .unplaced-section-body {
+	display: none;
+}
+#CityBuilderUnplacedBox .find-building {
+	display: inline-flex;
+	vertical-align: middle;
+	margin-left: 6px;
+	cursor: pointer;
+	opacity: 0.6;
+}
+#CityBuilderUnplacedBox .find-building:hover,
+#CityBuilderUnplacedBox .find-building.active {
+	opacity: 1;
+	color: var(--sunflower);
+}
 #CityBuilderUnplacedBox .unplaced-table td {
 	padding: 3px 8px;
+}
+#CityBuilderUnplacedBox .unplaced-table tr.done td {
+	opacity: 0.45;
+	text-decoration: line-through;
+}
+#CityBuilderUnplacedBox .plan-progress,
+#CityBuilderUnplacedBox .done-count {
+	font-style: normal;
+	color: #8be28b;
+}
+#CityBuilderUnplacedBox .done-count {
+	font-size: 11px;
 }
 #CityBuilderUnplacedBox .removed-restore {
 	cursor: pointer;

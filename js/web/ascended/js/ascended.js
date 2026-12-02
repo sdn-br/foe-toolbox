@@ -26,6 +26,10 @@
 	};
 	FoEproxy.addFoeHelperHandler('CityMapUpdated', refresh);
 	FoEproxy.addFoeHelperHandler('InventoryUpdated', refresh);
+	FoEproxy.addHandler('CityMapService', 'placeBuilding', refresh);
+	FoEproxy.addHandler('CityMapService', 'removeBuilding', refresh);
+	FoEproxy.addHandler('InventoryService', 'useItem', refresh);
+	FoEproxy.addHandler('InventoryService', 'updateItem', refresh);
 }
 
 
@@ -39,11 +43,13 @@
  * @property {boolean} expired true when the building already decayed
  * @property {number} remaining remaining seconds until the decay (0 when expired)
  * @property {number} duration full limited runtime in seconds
+ * @property {string} targetId city entity id of the building it decays into, also
+ *                           the key of muted expiry alerts ({@link MainParser.Inactives})
  * @property {string} targetName name of the building it decays into
  * @property {?string} kitId upgrade kit id that restores the limited state
  * @property {?string} kitName display name of the kit
- * @property {number} kitStock kits available in the inventory (incl. selection
- *                             kits and complete fragment sets)
+ * @property {number} kitStock kits available in the inventory (incl. the
+ *                             sources switched on in {@link Ascended.KitSources})
  * @property {number} count number of instances of this building in the city
  *                          (active and expired together)
  */
@@ -51,9 +57,9 @@
 /**
  * Overview of all time limited ("ascended") buildings in the city: countdown with
  * progress bar until each building loses its state, the full runtime, the kits
- * available to restore it and a marker button to find the building on the map.
- * Uses the same detection as the desktop notification for expired limited
- * buildings in {@link MainParser.Inactives}.
+ * available to restore it, a bell to mute its expiry alerts and a marker button
+ * to find the building on the map. Uses the same detection as the desktop
+ * notification for expired limited buildings in {@link MainParser.Inactives}.
  * @namespace
  */
 let Ascended = {
@@ -79,6 +85,13 @@ let Ascended = {
 	/** @type {?Object<string,{id:string,name:string}>} building id => kit restoring it */
 	KitIndex: null,
 
+	/**
+	 * Kit sources counted as stock on top of the kits made for the building
+	 * itself, set via the gear of the box.
+	 * @type {{selection:boolean, fragments:boolean}}
+	 */
+	KitSources: {selection: true, fragments: true, ...JSON.parse(localStorage.getItem('AscendedKitSources') || '{}')},
+
 
 	/**
 	 * Opens the box (or closes an already open one).
@@ -98,6 +111,7 @@ let Ascended = {
 			dragdrop: true,
 			minimize: true,
 			resize: true,
+			settings: () => Ascended.ShowSettings(),
 			popout: () => MainParser.PopOut('ascended', 820, 480),
 		});
 
@@ -163,12 +177,19 @@ let Ascended = {
 				if (ids.length > 0 && !await BuildingMarker.show(ids)) {
 					Productions.ShowOnMap(ids);
 				}
+			}).on('click', '.alert-bell:not(.disabled)', (e) => {
+				// mutes or unmutes every instance of the building type
+				MainParser.Inactives.toggleMute(e.currentTarget.dataset.target_id);
+				Ascended.RenderList();
 			}).on('scroll', (e) => {
 				// fade the sticky table header once the list is scrolled
 				e.currentTarget.classList.toggle('scrolled', e.currentTarget.scrollTop > 0);
 			}),
 			$('<div />').attr('id', 'ascendedBottombar')
 		);
+
+		// settings behind the gear: save and count again at once, the panel stays open
+		$('#ascended').on('change', '#ascendedSettingsBox input', () => Ascended.SaveSettings());
 
 		// tick the countdowns while the box is open
 		Ascended.RefreshTimer = setInterval(() => {
@@ -207,25 +228,22 @@ let Ascended = {
 
 
 	/**
-	 * Counts how many kits are available in the inventory: the kit itself,
-	 * selection kits providing it and complete fragment sets.
+	 * Counts how many kits are available in the inventory: the kit itself and,
+	 * when switched on in {@link Ascended.KitSources}, selection kits providing
+	 * it and complete fragment sets (of the kit and of these selection kits).
 	 * @param {string} kitId upgrade kit id
 	 * @param {Object<string,Object>} inv flattened inventory from {@link Kits.GetInventoryArray}
 	 * @returns {number}
 	 */
 	KitStock: (kitId, inv) => {
-		let stock = inv[kitId]?.inStock || 0;
+		const {selection, fragments} = Ascended.KitSources;
+		const ids = [kitId, ...(selection ? (Kits.selectionOptions?.[kitId] || []) : [])];
 
-		for (const kit of (Kits.selectionOptions?.[kitId] || [])) {
-			stock += inv[kit]?.inStock || 0;
-		}
+		return ids.reduce((stock, id) => {
+			const set = fragments ? inv['fragment#' + id] : null;
 
-		const fragments = inv['fragment#' + kitId];
-		if (fragments?.required) {
-			stock += Math.floor(fragments.inStock / fragments.required);
-		}
-
-		return stock;
+			return stock + (inv[id]?.inStock || 0) + (set?.required ? Math.floor(set.inStock / set.required) : 0);
+		}, 0);
 	},
 
 
@@ -424,6 +442,51 @@ let Ascended = {
 
 
 	/**
+	 * Bell of a row: switches the expiry alerts of the building type on or off,
+	 * greyed out while the alerts are switched off in the settings
+	 * @param {string} targetId city entity id of the decayed version
+	 * @param {boolean} alertsOn setting "ShowBuildingsExpired"
+	 * @returns {string} html, empty when the decayed version is unknown
+	 */
+	AlertBell: (targetId, alertsOn) => {
+		if (!targetId) return '';
+
+		const muted = MainParser.Inactives.isMuted(targetId),
+			title = !alertsOn ? 'Boxes.Ascended.AlertsDisabled' : (muted ? 'Boxes.Ascended.AlertOff' : 'Boxes.Ascended.AlertOn');
+
+		return `<span class="alert-bell game-cursor${muted ? ' muted' : ''}${alertsOn ? '' : ' disabled'}" data-target_id="${targetId}" title="${i18n(title)}"></span>`;
+	},
+
+
+	/**
+	 * Renders the settings box content: the kit sources counted as stock on top
+	 * of the kits made for the building itself.
+	 */
+	ShowSettings: () => {
+		const checkbox = (source, label) => `<p><input id="ascendedKits-${source}" data-source="${source}" type="checkbox"${Ascended.KitSources[source] ? ' checked' : ''}> <label for="ascendedKits-${source}">${i18n(label)}</label></p>`;
+
+		$('#ascendedSettingsBox').html(
+			`<p><strong>${i18n('Boxes.Ascended.SettingsKitSources')}</strong></p>`
+			+ checkbox('selection', 'Boxes.Ascended.SettingsSelectionKits')
+			+ checkbox('fragments', 'Boxes.Ascended.SettingsFragments')
+		);
+	},
+
+
+	/**
+	 * Persists the kit sources of the settings box and counts the kits again.
+	 */
+	SaveSettings: () => {
+		$('#ascendedSettingsBox input[data-source]').each((i, el) => {
+			Ascended.KitSources[el.dataset.source] = el.checked;
+		});
+
+		localStorage.setItem('AscendedKitSources', JSON.stringify(Ascended.KitSources));
+		Ascended.RenderList();
+	},
+
+
+	/**
 	 * Renders the building table and the counter in the bottombar.
 	 */
 	RenderList: () => {
@@ -438,7 +501,10 @@ let Ascended = {
 		table.push(`<th class="text-center">${i18n('Boxes.Ascended.ColDuration')}</th>`);
 		table.push(`<th>${i18n('Boxes.Ascended.ColRemaining')}</th>`);
 		table.push('<th></th>');
+		table.push('<th></th>');
 		table.push('</tr></thead><tbody>');
+
+		const alertsOn = Settings.GetSetting('ShowBuildingsExpired');
 
 		for (const row of rows) {
 			const percent = (!row.expired && row.remaining !== null && row.duration > 0)
@@ -469,6 +535,7 @@ let Ascended = {
 			table.push(`<span class="time ${barClass}">${remainingText}</span>`);
 			table.push(`<span class="ascended-bar"><span class="${barClass}" style="width:${percent}%"></span></span>`);
 			table.push('</td>');
+			table.push(`<td class="text-center">${Ascended.AlertBell(row.targetId, alertsOn)}</td>`);
 			table.push(`<td class="text-right"><span class="show-entity game-cursor" data-meta_id="${row.metaId}" title="${i18n('Boxes.Ascended.ShowOnMap')}"><img class="game-cursor" src="${extUrl}css/images/hud/open-eye.png" alt=""></span></td>`);
 			table.push('</tr>');
 		}
@@ -490,23 +557,3 @@ let Ascended = {
 		);
 	}
 };
-
-{
-	let boxRefreshTimer = null;
-	const queueBoxRefresh = () => {
-		clearTimeout(boxRefreshTimer);
-		boxRefreshTimer = setTimeout(() => {
-			if ($('#ascended').length === 0) return;
-			Ascended.RenderList();
-		}, 250);
-	};
-
-	const queueAscendedChangeRefresh = () => {
-		queueBoxRefresh();
-	};
-
-	FoEproxy.addHandler('CityMapService', 'placeBuilding', queueAscendedChangeRefresh);
-	FoEproxy.addHandler('CityMapService', 'removeBuilding', queueAscendedChangeRefresh);
-	FoEproxy.addHandler('InventoryService', 'useItem', queueAscendedChangeRefresh);
-	FoEproxy.addHandler('InventoryService', 'updateItem', queueAscendedChangeRefresh);
-}

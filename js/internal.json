@@ -12,6 +12,10 @@
 	"kits",
 	"inventory",
 	"ascended",
+	{
+		"name": "eventcockpit",
+		"parts": ["questtips"]
+	},
 	"checklist",
 	"citysearch",
 	"allies",
@@ -38,7 +42,10 @@
 	},
 	"stats",
 	"bonus-service",
-	"technologies",
+	{
+		"name": "technologies",
+		"parts": ["forecast"]
+	},
 	{
 		"name": "negotiation",
 		"parts": ["solver"]
@@ -48,19 +55,23 @@
 	"announcements",
 	"investment",
 	"strategy-points",
-	"battle-assist",
+	{
+		"name": "battle-assist",
+		"parts": ["lineup"]
+	},
 	{
 		"name": "citymap",
 		"parts": ["city-buildings"]
 	},
 	{
 		"name": "city-builder",
-		"parts": ["worker", "renderer", "interaction"]
+		"parts": ["worker", "renderer", "interaction", "optimizer", "progress"]
 	},
 	"building-marker",
 	"hidden-rewards",
 	"greatbuildings",
 	"gbbonus",
+	"gbgoods",
 	"notice",
 	"treasury",
 	"market",
@@ -98,5 +109,6 @@
 	"reconstruction",
 	"boosts",
 	"shopAssist",
-	"cablocker"
+	"cablocker",
+	"yearreview"
 ]

@@ -344,9 +344,6 @@ let QiProgress = {
 
     ShowPlayerDetailsBox: (d) => {
 		if ($('#QiProgressPlayerDetails').length === 0) {
-			let ptop = null,
-				pright = null;
-
 			HTML.Box({
 				id: 'QiProgressPlayerDetails',
 				title: i18n('Boxes.QiProgress.SnapshotLog'),
@@ -357,10 +354,9 @@ let QiProgress = {
 			    active_maps:"guild_raids"
 			});
 
+			// without a saved position the log opens beside the overview
 			if (localStorage.getItem('QiProgressPlayerDetailsCords') === null) {
-				ptop = $('#QiProgressList').length !== 0 ? $('#QiProgressList').position().top : 0;
-				pright = $('#QiProgressList').length !== 0 ? ($('#QiProgressList').position().left + $('#QiProgressList').width() + 10) : 0;
-				$('#QiProgressPlayerDetails').css('top', ptop + 'px').css('left', (pright * 1) + 'px');
+				HTML.PlaceBoxBeside('QiProgressPlayerDetails', 'QiProgressList');
 			}
 		}
 
@@ -513,7 +509,10 @@ let QiProgress = {
 
 
 	/**
-	 * @param qiRound
+	 * Builds the head of the box: round selector, progress filter and the
+	 * one-click alerts for the productions of the QI settlement
+	 *
+	 * @param {number} qiRound Round end timestamp of the round to show
 	 * @returns {Promise<void>}
 	 */
 	SetBoxNavigation: async (qiRound) => {
@@ -567,6 +566,7 @@ let QiProgress = {
 			h.push(`</div>`);
 		}
 
+		h.push(MapAlerts.Box());
 		h.push(`<div id="qiContentWrapper"></div>`);
 
 		$('#QiProgressListBody').html(h.join('')).promise().done(function () {
