@@ -1,5 +1,20 @@
 ## Changelog - Extension
 
+##### 2.3.0.0
+**FoE-Helfer**
+- Update auf FoE Helfer 4.9.5.0 (vorher 4.8.7.0)
+    - Neu: Event-Cockpit, Jahresrückblick, Armee-Vorschlag im Kampffenster, LG-Güterplaner
+    - City Builder komplett überarbeitet: Gebäude optimieren, Freifläche freihalten, Pläne pro Welt, Option „Nur anpassen“
+    - Powerleveln: Freischaltkosten je Level (Münzen, Vorräte, Medaillen, Güter, Blaupausen) im Vergleich zum Bestand
+    - GbG: Karte und Sektorliste verbunden, Fokus-Ziele als Übersicht auf der Karte, sekundengenauer Countdown am Menüknopf, Doppelklick öffnet den Sektor im Spiel
+    - Shop-Assistent mit Suche und Filtern, im GbG-Shop mit der Platzierungsbelohnung
+    - Alarm-Übersicht mit Countdown im Symbol der Browserleiste, auch bei geschlossenem Spiel
+    - Inventar mit Gebäudegröße, Glocke zum Stummschalten der Ablauf-Alarme bei Erhabenen Gebäuden, Sparschwein-Spalte im LG-Rechner
+    - Bugfixes u.a. für Powerleveln, Verhandlungsassistent, Boosts, Zermürbung und Statistik
+
+**Update**
+- GbG: Ziel-Leiste, Countdown am Menüknopf und die Verknüpfung von Provinzkarte und Tabellen kommen jetzt vom FoE Helfer, die eigenen Fassungen aus 2.1.0.0 sind entfernt. Fortschrittsbalken, Zermürbung im Snapshot-Log und der sortierbare Reiter „Eigene“ bleiben
+
 ##### 2.2.0.0
 **FoE-Helfer**
 - Update auf FoE Helfer 4.8.7.0 (vorher 4.8.3.0)
