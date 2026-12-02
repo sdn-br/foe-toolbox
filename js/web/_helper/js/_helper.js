@@ -194,6 +194,7 @@ let HTML = {
 		'CalculatorBox': 'module/gb-cost-calculator',
 		'Castle': 'module/castle',
 		'CityBuilderBox': 'module/city-map',
+		'CityBuilderKeepBox': 'module/city-map',
 		'CityBuilderUnplacedBox': 'module/city-map',
 		'CityMapSubmit': 'module/city-map',
 		'CloseBox': 'module/close-all',
@@ -202,6 +203,7 @@ let HTML = {
 		'GBGBuildings': 'module/gbg',
 		'GexStat': 'module/ge-results',
 		'GexStockWarning': 'module/ge-results',
+		'GildFocusTargets': 'module/gbg',
 		'GildPlayers': 'module/gbg',
 		'GildPlayersDetailView': 'module/gbg',
 		'GuildMemberDetail*': 'module/guild-members',
@@ -237,6 +239,7 @@ let HTML = {
 		'battleAssistAAConfig': 'module/battle-assist',
 		'battleAssistAddAdvice': 'module/battle-assist',
 		'battleAssistArmyAdvice': 'module/battle-assist',
+		'battleAssistLineup': 'module/army-suggestion',
 		'battleAssistNextEraDialog': 'module/battle-assist',
 		'battleAssistRogueDialog': 'module/battle-assist',
 		'betterMusicDialog': 'module/music',
@@ -246,16 +249,17 @@ let HTML = {
 		'citymap-main': 'module/city-map',
 		'citysearch': 'module/city-search',
 		'doubleFPprevention': 'module/double-fp-prevention',
+		'eventCockpit': 'module/event-cockpit',
 		'eventchests': 'module/event-chests',
 		'eventpresents': 'module/event-chests',
 		'findGBDialog': 'module/find-gb',
 		'fp-collector': 'module/fp-collector',
 		'friendsCompareBox': 'module/compare-friends',
 		'gbBonuses': 'module/gb-bonuses',
+		'gbGoods': 'module/gb-goods',
 		'greatbuildings': 'module/gb-investments',
 		'idleGameDialog': 'module/idle-game',
 		'idleGameStrategyDialog': 'module/idle-game',
-		'inactivesSettingsBox': 'module/alerts',
 		'inventoryOverview': 'module/inventory',
 		'kits': 'module/kits',
 		'mapScoutingTimesDialog': 'module/scouting',
@@ -272,6 +276,7 @@ let HTML = {
 		'stats': 'module/statistics',
 		'technologies': 'module/technologies',
 		'treasury': 'module/treasury',
+		'yearReview': 'module/year-review',
 		// docs-pages:end
 	},
 
@@ -523,8 +528,8 @@ let HTML = {
 				e.stopPropagation();
 			});
 
-			// brings the clicked window to the front
-			$('body').on('click', '.window-box', function () {
+			// brings the clicked window to the front, one handler for all boxes
+			$('body').off('click.bringToFront').on('click.bringToFront', '.window-box', function () {
 				HTML.BringToFront($(this));
 			});
 
@@ -686,6 +691,29 @@ let HTML = {
 
 
 	/**
+	 * Places a movable box to the right of another box, at the same height and inside
+	 * the viewport. Sets the --x/--y offsets HTML.Box positions with, so the box can
+	 * still be dragged afterwards
+	 *
+	 * @param {string} id Box element ID
+	 * @param {string} anchorId ID of the box to place it beside
+	 * @param {number} [gap=10] Distance to the other box in pixels
+	 */
+	PlaceBoxBeside: (id, anchorId, gap = 10) => {
+		const box = $('#' + id),
+			anchor = $('#' + anchorId);
+
+		if (box.length === 0 || anchor.length === 0) return;
+
+		const { left, top } = anchor.offset(),
+			maxLeft = Math.max(0, window.innerWidth - box.outerWidth() - 5),
+			cords = mouseActions.calcCoords([Math.min(left + anchor.outerWidth() + gap, maxLeft), Math.max(0, top)], 'Center');
+
+		box.css({ '--x': cords[0] + 'px', '--y': cords[1] + 'px' });
+	},
+
+
+	/**
 	 * Makes a box resizable and persists its size in localStorage
 	 *
 	 * @param {string} id Box element ID
@@ -697,13 +725,15 @@ let HTML = {
 			sizeLS = localStorage.getItem(id + 'Size');
 
 		if (sizeLS !== null) {
-			const s = sizeLS.split('|');
+			const [savedW, savedH] = sizeLS.split('|').map(Number),
+				// a size saved on a larger screen must not exceed the viewport, otherwise the grip is out of reach
+				w = Math.min(savedW, window.innerWidth - 10);
 
 			// if the saved height does not fit into the viewport, only restore the width
-			if ($(window).height() - s[1] < 20) {
-				box.width(s[0]);
+			if (window.innerHeight - savedH < 20) {
+				box.width(w);
 			} else {
-				box.width(s[0]).height(s[1]);
+				box.width(w).height(savedH);
 			}
 		} else {
 			setTimeout(() => {
@@ -850,6 +880,27 @@ let HTML = {
 	},
 
 
+	/** @type {Map<string, Intl.NumberFormat>} Number formatters per locale and options (see GetNumberFormat) */
+	NumberFormats: new Map(),
+
+
+	/**
+	 * Returns a cached number formatter. Creating one per number (as toLocaleString
+	 * does) costs several microseconds, which adds up in large tables.
+	 *
+	 * @param {string} locale Locale of the formatter
+	 * @param {Intl.NumberFormatOptions} [options] Formatter options
+	 * @returns {Intl.NumberFormat}
+	 */
+	GetNumberFormat: (locale, options) => {
+		const key = locale + JSON.stringify(options || {});
+
+		if (!HTML.NumberFormats.has(key)) HTML.NumberFormats.set(key, new Intl.NumberFormat(locale, options));
+
+		return HTML.NumberFormats.get(key);
+	},
+
+
 	/**
 	 * Formats a number localized, returns "-" for 0
 	 *
@@ -863,7 +914,7 @@ let HTML = {
 
 		if (typeof number !== 'number' && isNaN(Number(number))) return '' + number;
 
-		return Number(number).toLocaleString(i18n('Local'));
+		return HTML.GetNumberFormat(i18n('Local')).format(Number(number));
 	},
 
 
@@ -880,10 +931,7 @@ let HTML = {
 			return '-';
 		}
 
-		return Intl.NumberFormat(i18n(language), {
-			notation: 'compact',
-			maximumFractionDigits: 1
-		}).format(Number(number));
+		return HTML.GetNumberFormat(i18n(language), { notation: 'compact', maximumFractionDigits: 1 }).format(Number(number));
 	},
 
 

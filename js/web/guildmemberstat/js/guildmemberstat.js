@@ -174,6 +174,50 @@ let GuildMemberStat = {
 	GuildPermission_Trusted: 16,
 	GuildPermission_GBGOfficer: 64,
 
+	// guild events of the member table: round length and distance between two rounds in days, texts and result per member
+	Rounds: {
+		gex: {
+			days: 7,
+			cycle: 7,
+			title: () => `${i18n('Boxes.General.Guild_Expedition')}: ${i18n('Boxes.GexStat.Encounters')}`,
+			hint: () => i18n('Boxes.GuildMemberStat.GexCollectHint'),
+			participation: () => i18n('Boxes.GuildMemberStat.GexParticipation'),
+			value: row => row.solvedEncounters || 0,
+			details: row => ({
+				'Boxes.GuildMemberStat.Rank': row.rank,
+				'Boxes.GuildMemberStat.Level': Math.ceil(row.solvedEncounters / 16),
+				'Boxes.GuildMemberStat.GexTrial': row.trial || 0
+			})
+		},
+		gbg: {
+			days: 11,
+			cycle: 14,
+			title: () => `${i18n('Boxes.General.Guild_Battlegrounds')}: ${i18n('Boxes.GuildMemberStat.Battles')} + ${i18n('Boxes.GuildMemberStat.Negotiations')}`,
+			hint: () => i18n('Boxes.GuildMemberStat.GbgCollectHint'),
+			participation: () => i18n('Boxes.GuildMemberStat.GbgParticipation'),
+			value: row => (row.battlesWon || 0) + (row.negotiationsWon || 0),
+			details: row => ({
+				'Boxes.GuildMemberStat.Battles': row.battlesWon || 0,
+				'Boxes.GuildMemberStat.Negotiations': row.negotiationsWon || 0,
+				'Boxes.GuildMemberStat.Rank': row.rank || undefined
+			})
+		},
+		qi: {
+			days: 11,
+			cycle: 14,
+			title: () => `${i18n('Boxes.General.Quantum_Incursion')}: ${i18n('Boxes.QiProgress.Progress')}`,
+			hint: () => i18n('Boxes.GuildMemberStat.QiCollectHint'),
+			participation: () => i18n('Boxes.GuildMemberStat.QiParticipation'),
+			value: row => row.progress || 0,
+			// actions without progress still are a participation
+			idle: row => !(row.progress > 0 || row.actions > 0),
+			details: row => ({
+				'Boxes.GuildMemberStat.Rank': row.rank,
+				'Boxes.QiProgress.Actions': row.actions || 0
+			})
+		}
+	},
+
 
 	/**
 	 * @returns {Promise<void>}
@@ -260,6 +304,14 @@ let GuildMemberStat = {
 	},
 
 
+	/**
+	 * Reads the guild supporting buildings and the great buildings of a visited city
+	 * and stores them for the member
+	 *
+	 * @param {{city_map: {entities: Object[]}}} Buildings City data of the visited player
+	 * @param {{player_id: number, era: string}} Member Visited member
+	 * @returns {Promise<void>}
+	 */
 	ReadGuildMemberBuildings: async (Buildings, Member) => {
 		let entity = Buildings['city_map']['entities'];
 		let GuildGoodsBuildings = [];
@@ -279,7 +331,7 @@ let GuildMemberStat = {
 				if (entity[i]['type'] === 'greatbuilding') {
 					let lgd = {
 						cityentity_id: entity[i]['cityentity_id'],
-						name: CityEntity['name'],
+						name: CityEntity?.['name'] || EntityID,
 						level: entity[i]['level'],
 						max_level: entity[i]['max_level'],
 						invested_forge_points: entity[i]['state']['invested_forge_points'],
@@ -289,11 +341,13 @@ let GuildMemberStat = {
 					LgBuildings.push(lgd);
 				}
 
+				// a building missing in the metadata must not abort the whole city
+				if (!CityEntity) continue;
+
 				// Check for clan power building (Ruhmeshalle etc.)
 				if (CityEntity['type'] && CityEntity['type'] === 'clan_power_production') {
 					let EntityLevel = EntityEra ? EntityEra : Member.era;
-					let value = CityEntity['entity_levels'].find(data => data.era === EntityLevel);
-					let clan_power = typeof value.clan_power !== 'undefined' ? value.clan_power : 0;
+					let clan_power = CityEntity['entity_levels']?.find(data => data.era === EntityLevel)?.clan_power ?? 0;
 
 					GuildPowerBuildings.push({ gbid: GBTempID, entity_id: EntityID, name: CityEntity['name'], power: { value: clan_power, motivateable: null }, level: EntityEraId, era: Member.era });
 				}
@@ -312,8 +366,8 @@ let GuildMemberStat = {
 							Resources = Object.values(Ability['additionalResources']['AllAge']['resources'])[0];
 
 						// Check for clan power building (Ehrenstatue etc.)
-						if (EntityEra !== null && Ability['additionalResources'][EntityEra] !== undefined && Ability['additionalResources'][EntityEra]['resources'] !== undefined && Ability['additionalResources'][EntityEra]['resources']['clan_power'] !== undefined) {
-							let clan_power = Ability['additionalResources'][EntityEra]['resources']['clan_power'];
+						let clan_power = EntityEra !== null ? Ability['additionalResources']?.[EntityEra]?.['resources']?.['clan_power'] : undefined;
+						if (clan_power !== undefined) {
 							GuildPowerBuildings.push({ gbid: GBTempID, entity_id: EntityID, name: CityEntity['name'], power: { value: clan_power, motivateable: null }, level: EntityEraId, era: EntityEra });
 						}
 
@@ -393,13 +447,23 @@ let GuildMemberStat = {
 					}
 				}
 
-				if (entity[i].state && entity[i]['state']['current_product']) {
-					if (entity[i]['state']['current_product']['name'] !== 'clan_goods')
-						continue;
+				const currentProduct = entity[i].state?.['current_product'];
+				if (currentProduct) {
+					// prestige rework: list of products, clan_goods_extended adds adjacent era goods
+					const goodsByID = {};
+					(currentProduct['products'] || [currentProduct])
+						.filter(product => ['clan_goods', 'clan_goods_extended'].includes(product['name']))
+						.flatMap(product => product['goods'] || [])
+						.forEach(good => { goodsByID[good.good_id] = (goodsByID[good.good_id] || 0) + good.value; });
 
-					let totalgoods = entity[i]['state']['current_product']['goods'].map(good => good.value).reduce((sum, good) => good + sum);
+					const goods = Object.entries(goodsByID)
+						.map(([good_id, value]) => ({ good_id, value }))
+						.sort((a, b) => a.good_id.localeCompare(b.good_id));
+					if (goods.length === 0) continue;
 
-					GuildGoodsBuildings.push({ gbid: GBTempID, entity_id: EntityID, name: CityEntity['name'], resources: { totalgoods: totalgoods, goods: entity[i]['state']['current_product']['goods'].sort(function (a, b) { return a.good_id.localeCompare(b.good_id) }) }, level: entity[i]['level'], era: Member.era });
+					const totalgoods = goods.reduce((sum, good) => sum + good.value, 0);
+
+					GuildGoodsBuildings.push({ gbid: GBTempID, entity_id: EntityID, name: CityEntity['name'], resources: { totalgoods, goods }, level: entity[i]['level'], era: Member.era });
 				}
 			}
 		}
@@ -845,6 +909,117 @@ let GuildMemberStat = {
 	},
 
 
+	/**
+	 * Loads the results of the last finished GE, GBG and QI round; the QI rounds are read from the QI overview
+	 *
+	 * @returns {Promise<{gex: Object, gbg: Object, qi: Object, qiHistory: Object[]}>} Per event {end: number|undefined, members: Object<number, Object>}
+	 */
+	GetLastRounds: async () => {
+		const now = MainParser.round(+MainParser.getCurrentDate() / 1000);
+		const { gex, gbg } = GuildMemberStat.db;
+		const round = (end, rows = []) => ({ end, members: Object.fromEntries(rows.map(row => [row.player_id, row])) });
+
+		const gexEnd = (await gex.where('gexweek').below(now).last())?.gexweek;
+		const gbgEnd = (await gbg.where('gbgid').below(now).last())?.gbgid;
+		// the member table must not depend on the QI database being available
+		const qiHistory = await QiProgress.db?.history.toArray().catch(() => []) ?? [];
+		const qiLast = qiHistory.filter(season => season.qiround < now).pop();
+
+		return {
+			gex: round(gexEnd, gexEnd && await gex.where('gexweek').equals(gexEnd).toArray()),
+			gbg: round(gbgEnd, gbgEnd && await gbg.where('gbgid').equals(gbgEnd).toArray()),
+			qi: round(qiLast?.qiround, qiLast?.participation),
+			qiHistory
+		};
+	},
+
+
+	/**
+	 * Builds the column header of a guild event: icon plus tooltip with the shown value, the dates of the round and how the data is collected
+	 *
+	 * @param {string} type gex, gbg or qi
+	 * @param {number} [end] End of the last finished round (unix timestamp)
+	 * @returns {string}
+	 */
+	RoundHeader: (type, end) => {
+		const { days, cycle, title, hint } = GuildMemberStat.Rounds[type];
+		const outdated = end !== undefined && MainParser.round(+MainParser.getCurrentDate() / 1000) - end > cycle * 86400;
+		const lines = [`<strong>${title()}</strong>`];
+
+		if (end === undefined) {
+			lines.push(i18n('Boxes.GuildMemberStat.NoRoundData'));
+		}
+		else {
+			lines.push(HTML.i18nReplacer(i18n('Boxes.GuildMemberStat.LastFinishedRound'), {
+				start: moment.unix(end).subtract(days, 'd').format(i18n('Date')),
+				end: moment.unix(end).format(i18n('Date'))
+			}));
+		}
+
+		if (outdated) lines.push(`<span class="text-warning">${i18n('Boxes.GuildMemberStat.RoundOutdated')}</span>`);
+		lines.push(hint());
+
+		return `<th class="is-number text-center gms-tooltip${outdated ? ' updaterequired' : ''}" data-type="gms-group" title="${HTML.i18nTooltip(lines.join('<br>'))}"><span class="${type}"></span></th>`;
+	},
+
+
+	/**
+	 * Returns the result of a member in the last finished round
+	 *
+	 * @param {string} type gex, gbg or qi
+	 * @param {{end: (number|undefined), members: Object}} round Last finished round
+	 * @param {number} id Player id
+	 * @returns {number|undefined} undefined if the member has no entry
+	 */
+	RoundValue: (type, round, id) => {
+		const row = round.members[id];
+
+		return row && GuildMemberStat.Rounds[type].value(row);
+	},
+
+
+	/**
+	 * Builds the table cell with the result of a member in the last finished round: number = result, 0 = did not take part, - = no data
+	 *
+	 * @param {string} type gex, gbg or qi
+	 * @param {{end: (number|undefined), members: Object}} round Last finished round
+	 * @param {number} id Player id
+	 * @param {number} count Recorded rounds the member took part in
+	 * @param {boolean} deleted Ex-members only keep the tooltip of their row
+	 * @returns {string}
+	 */
+	RoundCell: (type, round, id, count, deleted) => {
+		const { hint, participation, details, idle } = GuildMemberStat.Rounds[type];
+		const value = GuildMemberStat.RoundValue(type, round, id);
+		let lines;
+
+		if (round.end === undefined) {
+			lines = [i18n('Boxes.GuildMemberStat.NoRoundData'), hint()];
+		}
+		else if (value === undefined) {
+			lines = [i18n('Boxes.GuildMemberStat.NotListed')];
+		}
+		else if (idle ? idle(round.members[id]) : value === 0) {
+			lines = [i18n('Boxes.GuildMemberStat.NoParticipation')];
+		}
+		else {
+			lines = Object.entries(details(round.members[id]))
+				.filter(([, detail]) => detail !== undefined)
+				.map(([key, detail]) => `${i18n(key)}: ${HTML.Format(detail)}`);
+		}
+
+		lines.push(`${participation()}: ${count}`);
+
+		return `<td class="is-number text-center${deleted ? '' : ' gms-tooltip'}${value === undefined ? ' text-muted' : ''}" data-number="${value ?? -1}"` +
+			`${deleted ? '' : ` title="${HTML.i18nTooltip(lines.join('<br>'))}"`}>${value === undefined ? '-' : HTML.Format(value)}</td>`;
+	},
+
+
+	/**
+	 * Shows the member table with activity, messages and the results of the last finished GE, GBG and QI round
+	 *
+	 * @returns {Promise<void>}
+	 */
 	Show: async () => {
 		let h = [];
 
@@ -852,6 +1027,9 @@ let GuildMemberStat = {
 
 		GuildMemberStat.InitSettings();
 		GuildMemberStat.hasUpdateProgress = false;
+
+		const LastRounds = await GuildMemberStat.GetLastRounds();
+		const RoundTypes = Object.keys(GuildMemberStat.Rounds);
 
 		h.push('<div class="tabs dark-bg"><ul id="gmsTabs" class="horizontal">');
 		h.push(`<li${GuildMemberStat.CurrentStatGroup === 'Member' ? ' class="active"' : ''}><a class="toggle-statistic" data-value="Member"><span>${i18n('Boxes.GuildMemberStat.GuildMembers')}</span></a></li>`);
@@ -877,23 +1055,24 @@ let GuildMemberStat = {
 			h.push(`<th class="is-number" data-type="gms-group">${i18n('Boxes.GuildMemberStat.Battles')}</th>`);
 		}
 
-		h.push(`<th class="is-number" data-type="gms-group">${i18n('Boxes.GuildMemberStat.Eras')}</th>`);
+		// the hidden guild goods column comes right after the era, as in the rows; otherwise the activity header sorts by guild goods
+		h.push(`<th class="is-number" data-type="gms-group">${i18n('Boxes.GuildMemberStat.Eras')}</th>` +
+			`<th style="display:none"></th>`);
 
 		if (GuildMemberStat.hasGuildMemberRights) {
 			h.push(`<th class="is-number gms-tooltip" data-type="gms-group" title="${HTML.i18nTooltip(i18n('Boxes.GuildMemberStat.MemberActiviy'))}"><span class="activity"></span></th>`);
 		}
 
-		h.push(`<th style="display:none"></th>` +
-			`<th class="is-number text-center gms-tooltip" data-type="gms-group"  title="${HTML.i18nTooltip(i18n('Boxes.GuildMemberStat.GuildMessages'))}"><span class="messages"></span></th>` +
-			`<th class="is-number text-center gms-tooltip" data-type="gms-group" title="${HTML.i18nTooltip(i18n('Boxes.GuildMemberStat.GexParticipation'))}"><span class="gex"></span></th>` +
-			`<th class="is-number text-center gms-tooltip" data-type="gms-group" title="${HTML.i18nTooltip(i18n('Boxes.GuildMemberStat.GbgParticipation'))}"><span class="gbg"></span></th>` +
+		h.push(`<th class="is-number text-center gms-tooltip" data-type="gms-group"  title="${HTML.i18nTooltip(i18n('Boxes.GuildMemberStat.GuildMessages'))}"><span class="messages"></span></th>` +
+			RoundTypes.map(type => GuildMemberStat.RoundHeader(type, LastRounds[type].end)).join('') +
 			'</tr>' +
 			'</thead><tbody class="gms-group">');
 
 		let CurrentMember = await GuildMemberStat.db.player.orderBy('score').reverse().toArray();
 		let exportData = GuildMemberStat.ExportData = [];
 
-		exportData.push(['rank', 'member_id', 'member', 'points', 'eraID', 'eraName', 'guildgoods', 'activity_warnings', 'messages', 'gex_participation', 'gbg_participation', 'won_battles', 'guildmember']);
+		// new columns go to the end, the position of the existing ones stays the same
+		exportData.push(['rank', 'member_id', 'member', 'points', 'eraID', 'eraName', 'guildgoods', 'activity_warnings', 'messages', 'gex_participation', 'gbg_participation', 'won_battles', 'guildmember', 'qi_participation', 'gex_last_round', 'gbg_last_round', 'qi_last_round']);
 
 		if (CurrentMember === undefined) return;
 
@@ -916,6 +1095,10 @@ let GuildMemberStat = {
 		}).reverse().sortBy('gbgid');
 
 		let CurrentForumActivity = await GuildMemberStat.db.forum.toArray();
+
+		const CurrentQiActivity = LastRounds.qiHistory
+			.flatMap(season => season.participation || [])
+			.filter(item => GuildMemberStat.Settings.showZeroValues === 1 || item.progress > 0 || item.actions > 0);
 
 		let data = CurrentMember;
 		let deletedCount = 0;
@@ -974,11 +1157,18 @@ let GuildMemberStat = {
 				forumActivityCount = forumActivity[0]['message_id'].length
 			}
 
+			// Get QI activities
+			const activityCount = {
+				gex: gexActivityCount,
+				gbg: gbgActivityCount,
+				qi: CurrentQiActivity.filter(item => item.player_id === MemberID).length
+			};
+
 			// Set warning, error Class for non active members
 			let stateClass = "normal";
 
 			// @Todo: set more specific criterias for warn and error level
-			if (forumActivityCount <= 5 && gbgActivityCount === 0 && gexActivityCount === 0) { stateClass = "warning"; }
+			if (forumActivityCount <= 5 && RoundTypes.every(type => activityCount[type] === 0)) { stateClass = "warning"; }
 
 			if (stateClass === "warning" && ActWarnCount > 0) {
 				stateClass = "error";
@@ -1036,11 +1226,11 @@ let GuildMemberStat = {
 				h.push(`<td class="is-number" data-number="${member['activity']}"><span class="activity activity_${member['activity']}"></span> ${ActWarnCount > 0 ? '<span class="warn">(' + ActWarnCount + ')</span>' : ''}</td>`);
 
 			h.push(`<td class="is-number text-center" data-number="${forumActivityCount}">${forumActivityCount}</td>
-				<td class="is-number text-center" data-number="${gexActivityCount}">${gexActivityCount}</td>
-				<td class="is-number text-center" data-number="${gbgActivityCount}">${gbgActivityCount}</td>
+				${RoundTypes.map(type => GuildMemberStat.RoundCell(type, LastRounds[type], MemberID, activityCount[type], deletedMember)).join('')}
 			</tr>`);
 
-			exportData.push([(rank - deletedCount), member['player_id'], member['name'], member['score'], Technologies.Eras[member['era']], i18n('Eras.' + Technologies.Eras[member['era']]+'.short'), member['guildgoods'], ActWarnCount, forumActivityCount, gexActivityCount, gbgActivityCount, member['won_battles'], deletedMember ? 0 : 1]);
+			exportData.push([(rank - deletedCount), member['player_id'], member['name'], member['score'], Technologies.Eras[member['era']], i18n('Eras.' + Technologies.Eras[member['era']]+'.short'), member['guildgoods'], ActWarnCount, forumActivityCount, gexActivityCount, gbgActivityCount, member['won_battles'], deletedMember ? 0 : 1,
+				activityCount.qi, ...RoundTypes.map(type => GuildMemberStat.RoundValue(type, LastRounds[type], MemberID))]);
 
 		}
 
@@ -1172,7 +1362,7 @@ let GuildMemberStat = {
 				<div class="foehelper-accordion-body">
 				<table class="foe-table">
 				<thead class="sticky"><tr><th><span class="gex"></span> ${i18n('Boxes.GuildMemberStat.GEXWeek')}</th><th>${i18n('Boxes.GuildMemberStat.Rank')}</th>
-				<th>${i18n('Boxes.GuildMemberStat.Level')}</th><th>${i18n('Boxes.GuildMemberStat.GexTrial')}</th></th></tr></thead><tbody>`);
+				<th>${i18n('Boxes.GexStat.Encounters')}</th><th>${i18n('Boxes.GuildMemberStat.GexTrial')}</th></tr></thead><tbody>`);
 
 			let gex = Member.gex;
 			for (let i in gex) {
@@ -1758,19 +1948,13 @@ let GuildMemberStat = {
 		ErasGuildGoods = ErasGuildGoods.reduce(function (res, obj) {
 
 			if (obj.era !== undefined && obj.resources !== undefined && obj.resources.goods !== undefined && obj.resources.goods !== null) {
-				let eraId = Technologies.Eras[obj['era']];
-
-				if (!(eraId in res)) {
-					res[eraId] = {};
-					obj.resources.goods.forEach(good => {
-						res[eraId][good.good_id] = { good: good.good_id, name: GoodsData[good.good_id].name, value: good.value };
-					});
-				}
-				else {
-					obj.resources.goods.forEach(good => {
-						res[eraId][good.good_id].value += good.value;
-					});
-				}
+				// goods are listed under their own era, buildings can also produce adjacent era goods
+				obj.resources.goods.forEach(good => {
+					const eraId = Technologies.Eras[GoodsData[good.good_id]?.era || obj['era']];
+					res[eraId] ??= {};
+					res[eraId][good.good_id] ??= { good: good.good_id, name: GoodsData[good.good_id]?.name || good.good_id, value: 0 };
+					res[eraId][good.good_id].value += good.value;
+				});
 			}
 			return res;
 
@@ -1892,6 +2076,13 @@ let GuildMemberStat = {
 	},
 
 
+	/**
+	 * Shows the great buildings of the guild members, grouped per building or as a list.
+	 * Only cities visited at least once are known: "members without" lists only those,
+	 * the members not visited yet are named separately
+	 *
+	 * @returns {Promise<void>}
+	 */
 	ShowGreatBuildings: async () => {
 		helper.preloader.show("#GuildMemberStat");
 		GuildMemberStat.InitSettings();
@@ -1900,9 +2091,19 @@ let GuildMemberStat = {
 		let d = [];
 
 		let GreatBuildings = await GuildMemberStat.GetGuildMemberBuildings('greatbuildings');
-		let allMemberIds = Object.keys(GuildMemberStat.MemberDict);
 
-		d.push(`<div class="view_notification">${i18n('Boxes.GuildMemberStat.GuildBuildingNotification')} <button style="float:right" id="toggleGreatBuildingView" class="btn">${i18n('Boxes.GuildMemberStat.ChangeView')}</button></div>`);
+		// great buildings are known only for members whose city was visited at least once
+		const visitedIds = new Set((await GuildMemberStat.db.player.where({ deleted: 0 }).toArray())
+				.filter(member => Array.isArray(member.greatbuildings))
+				.map(member => String(member.player_id))),
+			currentMemberIds = Object.keys(GuildMemberStat.MemberDict).filter(id => !GuildMemberStat.MemberDict[id].deleted),
+			visitedMemberIds = currentMemberIds.filter(id => visitedIds.has(id)),
+			notVisitedIds = currentMemberIds.filter(id => !visitedIds.has(id))
+				.sort((a, b) => GuildMemberStat.MemberDict[a].name.localeCompare(GuildMemberStat.MemberDict[b].name));
+
+		const visitedInfo = HTML.i18nReplacer(i18n('Boxes.GuildMemberStat.VisitedCities'), { visited: visitedMemberIds.length, total: currentMemberIds.length });
+
+		d.push(`<div class="view_notification">${i18n('Boxes.GuildMemberStat.GuildBuildingNotification')} ${visitedInfo} <button style="float:right" id="toggleGreatBuildingView" class="btn">${i18n('Boxes.GuildMemberStat.ChangeView')}</button></div>`);
 
 		if (GreatBuildings === null) {
 			$("#gmsContentWrapper").html(d.join(''));
@@ -1939,7 +2140,7 @@ let GuildMemberStat = {
 					level: obj.level,
 					max_level: obj.max_level
 				}];
-				res[obj.cityentity_id].NoGbMember = allMemberIds.filter(function (value) {
+				res[obj.cityentity_id].NoGbMember = visitedMemberIds.filter(function (value) {
 					return value != obj.player_id;
 				});
 			}
@@ -2095,6 +2296,13 @@ let GuildMemberStat = {
 							d.push(MainParser.GetPlayerLink(NoGbMember[i], GuildMemberStat.MemberDict[NoGbMember[i]].name));
 							if (i < NoGbMember.length - 1) d.push(', ');
 						}
+						d.push(`</div>`);
+					}
+
+					// members whose city was never visited: unknown whether they have it
+					if (notVisitedIds.length) {
+						d.push(`<div class="no_gb_member copyable"><span class="text-bright"><i>${i18n('Boxes.GuildMemberStat.NotVisitedCities')}</i>: </span>`);
+						d.push(notVisitedIds.map(memberId => MainParser.GetPlayerLink(memberId, GuildMemberStat.MemberDict[memberId].name)).join(', '));
 						d.push(`</div>`);
 					}
 

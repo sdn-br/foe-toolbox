@@ -54,6 +54,9 @@ let BuildingMarker = {
 	/** @type {boolean} True once the capture failed permanently (e.g. no V8) */
 	_unsupported: false,
 
+	/** @type {boolean} The marker reads the game engine through V8 call sites, Firefox has none: modules offer it only where this is true */
+	supported: !navigator.userAgent.includes('Firefox'),
+
 	/** @type {object[]} Active markers ({entityId}|{x, y}, each with its arrow element) */
 	_markers: [],
 
@@ -181,6 +184,32 @@ let BuildingMarker = {
 		BuildingMarker._closeButton.classList.remove('building-marker-hidden');
 		BuildingMarker._startLoop();
 		BuildingMarker._notifyChange();
+
+		return true;
+	},
+
+
+	/**
+	 * Open a Guild Battlegrounds sector in the game, exactly like a click on it
+	 * on the game's own battlegrounds map (sector window with attack and
+	 * negotiation). Needs the battlegrounds map to be open in the game.
+	 *
+	 * @param {number|string} provinceId Province id from the battlegrounds map data
+	 * @returns {Promise<boolean>} True if the sector window was requested
+	 */
+	openProvince: async (provinceId) => {
+		if (!await BuildingMarker._ensureEngine()) {
+			return false;
+		}
+
+		const mapView = BuildingMarker._resolveGbgMapView(),
+			id = Number(provinceId);
+
+		if (!mapView || typeof mapView._clickProvince !== 'function' || !mapView._provinceViewControllers?.h?.[id]) {
+			return false;
+		}
+
+		mapView._clickProvince(id);
 
 		return true;
 	},
