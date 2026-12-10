@@ -87,7 +87,7 @@ let EventHandler = {
 	* @returns {Promise<void>}
 	*/
 	checkForDB: async (playerID) => {
-		const DBName = `FoEToolbox2DB_Events_${playerID}`; // TOOLBOX: own name, the legacy DB is only read
+		const DBName = IndexDB.Name(playerID, 'Events');
 
 		EventHandler.db = new Dexie(DBName);
 
@@ -98,7 +98,7 @@ let EventHandler = {
 			Events: 'eventid,date,eventtype,playerid,entityid,isneighbor,isguildmember,isfriend'
 		});
 
-		await IndexDB.openWithLegacyCopy(EventHandler.db, [`FoeHelperDB_Events_${playerID}`]); // TOOLBOX: one-time copy from the legacy DB, see toolbox-indexdb.js
+		await IndexDB.openWithLegacyCopy(EventHandler.db, [`FoeHelperDB_Events_${playerID}`, `FHelper_Events_${playerID}`]); // TOOLBOX: one-time copy from the legacy DB, see toolbox-indexdb.js
 		window.dispatchEvent(new CustomEvent('foe-helper#eventDBloaded'))
 	},
 
@@ -113,9 +113,10 @@ let EventHandler = {
 		const eventsDB = db.Events;
 		const id = data.eventid;
 		return db.transaction('rw', eventsDB, async () => {
-			let isNew = undefined === await eventsDB.get(id);
-			await db.Events.put(data);
-			return isNew;
+			const known = await eventsDB.get(id);
+			// keep what other modules stored with the event (finished great building levels of the investments)
+			await eventsDB.put({ ...known, ...data });
+			return known === undefined;
 		});
 	},
 

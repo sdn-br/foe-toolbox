@@ -571,7 +571,7 @@ let Stats = {
 				Stats.DatePickerObj = new Litepicker({
 					element: document.getElementById('StatsDatePicker'),
 					format: i18n('Date'),
-					lang: MainParser.Language,
+					lang: i18n('Local'), // BCP 47 tag of the UI language (file codes like 'dk' or 'nb_NO' are no valid locales)
 					singleMode: false,
 					maxDate: MainParser.getCurrentDateTime(),
 					showWeekNumbers: true,
@@ -582,8 +582,9 @@ let Stats = {
 						const now = MainParser.getCurrentDate();
 
 						if (end.getDate() === now.getDate() && end.getMonth() === now.getMonth() && end.getYear() === now.getYear()) {
-							// end is today: use "now"
-							end = MainParser.getCurrentDateTime();
+							// end is today: use "now" as a Date - the stored keys are Dates and IndexedDB
+							// sorts numbers before Dates, so a number here returned an empty range
+							end = now;
 						}
 						else {
 							// otherwise take the end of the day

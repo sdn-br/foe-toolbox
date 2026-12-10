@@ -152,6 +152,17 @@ let Settings = {
 				cd.html(i18n(`Settings.${d['name']}.Desc`));
 				ct.text(i18n(`Settings.${d['name']}.Title`));
 
+				// [?] next to the title: docs page of the setting ("docs" in config.json)
+				if (d['docs']) {
+					ct.append(
+						$('<a />').addClass('setting-docs').attr({
+							href: HTML.DocsUrl(d['docs']),
+							target: '_blank',
+							rel: 'noopener',
+						})
+					);
+				}
+
 				childLis.push(`<li><a href="#subtab-${i}-${cnt}" title="${i18n('Settings.Entry.' + d['name'])}">${i18n('Settings.Entry.' + d['name'])}</a></li>`);
 
 				let h = c.append(cr.append(ct, cd, cs));
@@ -379,9 +390,6 @@ let Settings = {
 	 */
 	About: () => {
 		return '<hr>' +
-			'<h2>' + i18n('Settings.About.TranslateTitle') + '</h2>' +
-			'<p>' + i18n('Settings.About.TranslateDesc') + '</p>' + // TOOLBOX: no Weblate, German only
-			'<hr>' +
 			'<h2>' + i18n('Settings.About.RatingTitle') + '</h2>' +
 			'<p>' + i18n('Settings.About.RatingDesc') + '</p>';
 	},
@@ -395,7 +403,7 @@ let Settings = {
 	Help: () => {
 		return '<ul class="helplist">' +
 			'<li><a href="https://foe-helper.com" target="_blank"><span class="website">&nbsp;</span>' + i18n('Settings.Help.Website') + '</a></li>' +
-			'<li><a href="https://docs.foe-helper.com" target="_blank"><span class="website">&nbsp;</span>' + i18n('Settings.Help.Documentation') + '</a></li>' +
+			'<li><a href="' + HTML.DocsUrl() + '" target="_blank"><span class="website">&nbsp;</span>' + i18n('Settings.Help.Documentation') + '</a></li>' +
 			'<li><a href="https://discord.gg/uQY7rqDJ7z" target="_blank"><span class="discord">&nbsp;</span>' + i18n('Settings.Help.Discord') + '</a></li>' +
 			'<li><a href="https://github.com/mainIine/foe-helfer-extension/issues" target="_blank"><span class="github">&nbsp;</span>' + i18n('Settings.Help.Github') + '</a></li>' +
 			'</ul>';

@@ -69,7 +69,7 @@ let GexStat = {
 	 */
 	checkForDB: async (playerID) => {
 
-		const DBName = `FoEToolbox2DB_GexStat_${playerID}`; // TOOLBOX: own name, the legacy DB is only read
+		const DBName = IndexDB.Name(playerID, 'GexStat');
 
 		GexStat.db = new Dexie(DBName);
 
@@ -81,7 +81,7 @@ let GexStat = {
 			participation: '&gexweek'
 		});
 
-		await IndexDB.openWithLegacyCopy(GexStat.db, [`FoeHelperDB_GexStat_${playerID}`]); // TOOLBOX: one-time copy from the legacy DB, see toolbox-indexdb.js
+		await IndexDB.openWithLegacyCopy(GexStat.db, [`FoeHelperDB_GexStat_${playerID}`, `FHelper_GexStat_${playerID}`]); // TOOLBOX: one-time copy from the legacy DB, see toolbox-indexdb.js
 	},
 
 

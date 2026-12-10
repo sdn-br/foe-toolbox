@@ -50,7 +50,7 @@ Object.assign(MainParser, {
 			guildId: params.get('guild_id'),
 			world: params.get('world'),
 			data: JSON.parse(init.body).data
-		});
+		}, 5000); // the request goes out to the web, the default of 1 s is too short
 
 		// sendExtMessage has logged the reason already
 		if (!response) throw new Error('no response from the background script');
@@ -100,13 +100,13 @@ Object.assign(MainParser, {
 {
 	const sendExtMessage = MainParser.sendExtMessage;
 
-	MainParser.sendExtMessage = (data) => {
+	MainParser.sendExtMessage = (data, ...rest) => {
 		if (data?.type === 'send2Api') {
 			if (!MainParser.IsGlobalSendEnabled()) return Promise.resolve();
 
 			data = Object.assign({}, data, { url: data.url.replace('&v=' + extVersion, '&v=' + extBaseVersion) });
 		}
-		return sendExtMessage(data);
+		return sendExtMessage(data, ...rest);
 	};
 }
 

@@ -110,6 +110,8 @@ Object.assign(IndexDB, {
 			'FoEToolboxDB_' + playerId,
 			'FoeHelperPrivateDB_' + playerId,
 			'FoeHelperDB_' + playerId,
+			// FoE Helfer from 5.0.0.0 on, it moves its DBs to this name and deletes the old ones
+			'FHelper_' + playerId,
 		], {
 			// only a cache, rebuilt anyway
 			skipTables: ['buildingMeta'],

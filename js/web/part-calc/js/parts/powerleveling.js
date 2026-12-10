@@ -641,9 +641,14 @@ Object.assign(Parts, {
 			EigenNettos,
 			Unlock
 		} = Parts.PowerLevelingData,
-			Rows = [];
+			Rows = [],
+			SumTitle = HTML.i18nTooltip(i18n('Boxes.PowerLeveling.OwnPartRunningSum'));
+
+		let OwnPartRunning = 0;
 
 		for (let i = StartLevel; i < EndLevel; i++) {
+			OwnPartRunning += EigenNettos[i];
+
 			const h = ['<tr>'];
 			h.push('<td class="bright" style="white-space:nowrap">' + i + ' → ' + (i + 1) + '</td>');
 			for (let Place = 0; Place < PlaceCount; Place++) {
@@ -658,7 +663,9 @@ Object.assign(Parts, {
 				h.push('<td class="success no-select"><strong>' + HTML.Format(EigenBruttos[i]) + '</strong></td>');
 				h.push('<td class="no-select">' + HTML.Format(MainParser.round(DoubleCollections[i])) + '</td>');
 			}
-			h.push('<td><strong class="info no-select">' + HTML.Format(MainParser.round(EigenNettos[i])) + '</strong></td>');
+			h.push('<td class="no-select"><strong class="info">' + HTML.Format(MainParser.round(EigenNettos[i])) + '</strong>'
+				+ (i > StartLevel ? ` <small class="running-sum" data-original-title="${SumTitle}">Σ ${HTML.Format(MainParser.round(OwnPartRunning))}</small>` : '')
+				+ '</td>');
 			if (Unlock) h.push('<td class="no-select unlock-costs">' + Parts.GetUnlockCostCell(Unlock.Rows[i]) + '</td>');
 			h.push('<td><span class="hidden-text">' + i + '</span><span class="btn btn-slim button-powerlevel-copy">' + i18n('Boxes.PowerLeveling.CopyValues') + '</span></td>');
 			h.push('</tr>');
@@ -674,6 +681,9 @@ Object.assign(Parts, {
 	 * up to level 500 has about 500 rows with 20,000 elements) block the game for a long time
 	 * when added at once, so only the first rows are added right away and the rest follows in
 	 * small steps the game keeps running between. A newer rendering stops the pending steps.
+	 * The box is as wide as the table and later levels have longer numbers, so a hidden row
+	 * with the widest pending cells gives the table its final width from the start
+	 * (otherwise the box grows to the right with every step).
 	 *
 	 * @param {string[]} Rows HTML of each row (see GetPowerLevelingRows)
 	 */
@@ -683,8 +693,13 @@ Object.assign(Parts, {
 			Chunk = Parts.PowerLevelingChunkRows;
 
 		Parts.PowerLevelingRowsHTML = Rows.join('');
+		tableBody.parentElement.querySelector('tfoot.sizer')?.remove();
 		$(tableBody).html(Rows.slice(0, 2 * Chunk).join(''));
 		Parts.InitPowerLevelingTooltips();
+
+		if (Rows.length <= 2 * Chunk) return;
+
+		tableBody.insertAdjacentHTML('afterend', Parts.GetPowerLevelingSizer(Rows.slice(2 * Chunk)));
 
 		const Append = (From) => setTimeout(() => {
 			if (RenderID !== Parts.PowerLevelingRenderID || !tableBody.isConnected) return;
@@ -693,9 +708,42 @@ Object.assign(Parts, {
 			Parts.InitPowerLevelingTooltips();
 
 			if (From + Chunk < Rows.length) Append(From + Chunk);
+			// all rows are in the table now, they keep its width
+			else tableBody.parentElement.querySelector('tfoot.sizer')?.remove();
 		});
 
-		if (Rows.length > 2 * Chunk) Append(2 * Chunk);
+		Append(2 * Chunk);
+	},
+
+
+	/**
+	 * Hidden table row (visibility: collapse keeps its share of the column widths) holding,
+	 * per column, the cells of the rows still to be added that need the most space. The width
+	 * is estimated from the visible characters and icons, the three widest candidates of each
+	 * column are stacked in the cell so the browser picks the really widest one.
+	 *
+	 * @param {string[]} Rows HTML of the rows still to be added
+	 * @returns {string} HTML of a <tfoot> with the sizing row
+	 */
+	GetPowerLevelingSizer: (Rows) => {
+		const Estimate = (Inner) => Inner.replace(/<span class="hidden-text">[\s\S]*?<\/span>/g, '')
+				.replace(/<img\b[^>]*>/g, 'xx')
+				.replace(/<[^>]*>/g, '')
+				.replace(/&[#\w]+;/g, 'x')
+				.length,
+			Columns = [];
+
+		for (const Row of Rows) {
+			[...Row.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].forEach(([, Attributes, Inner], Column) => {
+				(Columns[Column] ??= { Attributes, Cells: [] }).Cells.push({ Inner, Width: Estimate(Inner) });
+			});
+		}
+
+		const Cells = Columns.map(({ Attributes, Cells }) => '<td' + Attributes + '>'
+			+ Cells.sort((a, b) => b.Width - a.Width).slice(0, 3).map(Cell => '<div>' + Cell.Inner + '</div>').join('')
+			+ '</td>');
+
+		return '<tfoot class="sizer" aria-hidden="true"><tr>' + Cells.join('') + '</tr></tfoot>';
 	},
 
 
