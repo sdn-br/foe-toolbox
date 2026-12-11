@@ -183,7 +183,8 @@ let GbgExtras = {
 	Guild_fights.BuildFightContent = (...args) => {
 		HTML.AddCssFile('gbg-extras');
 		const result = buildFightContent(...args);
-		$('#progress thead th').last().text(i18n('Boxes.GuildFights.HighestOfRequired'));
+		// the last column holds the send buttons
+		$('#progress thead th').eq(-2).text(i18n('Boxes.GuildFights.HighestOfRequired'));
 		GbgExtras.renderProgressBars($('#progress tbody tr'));
 		GbgExtras.makeOwnedSortable();
 		return result;

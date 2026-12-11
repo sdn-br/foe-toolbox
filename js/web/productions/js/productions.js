@@ -749,14 +749,15 @@ let Productions = {
 					else
 						prod.type = null
 				}
-				if (category === "clan_goods" && production.type === "guildResources") {
-					if (production.resources?.all_goods_of_age)
-						prod.amount = production.resources?.all_goods_of_age
+				// guild goods: every listed good counts and several productions add up - the gold tier
+				// of the Observatory pays goods of the adjacent eras with their own amounts on top
+				if (category === "clan_goods" && production.type === "guildResources" && production.resources !== undefined) {
+					if (production.resources.all_goods_of_age) {
+						prod.amount += production.resources.all_goods_of_age
+					}
 					else {
-						if (production.resources !== undefined) {
-							let good = GoodsList.find(x => x.id === Object.keys(production.resources)[0])
-							if (good !== undefined)
-								prod.amount = production.resources[good.id]*5 // multiply found good by 5
+						for (const [id, amount] of Object.entries(production.resources)) {
+							if (GoodsList.some(good => good.id === id)) prod.amount += amount
 						}
 					}
 				}
@@ -1092,6 +1093,9 @@ let Productions = {
 		else if (GoodType === 'goods-previous') {
 			return i18n('Boxes.Productions.goods_previous');
         }
+		else if (GoodType === 'goods-older') {
+			return i18n('Boxes.Productions.goods_older');
+		}
 		else if (GoodType === 'items') {
 			return i18n('Boxes.Productions.fragments');
         }

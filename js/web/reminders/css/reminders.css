@@ -1,0 +1,249 @@
+/*
+ * **************************************************************************************
+ * Copyright (C) 2026 FoE-Helper team - All Rights Reserved
+ * You may use, distribute and modify this code under the
+ * terms of the AGPL license.
+ *
+ * See file LICENSE.md or go to
+ * https://github.com/mainIine/foe-helfer-extension/blob/master/LICENSE.md
+ * for full license details.
+ *
+ * **************************************************************************************
+ */
+
+#Reminders {
+	top: 8%;
+	left: 30%;
+	width: 560px;
+	height: 640px;
+}
+
+#RemindersBody {
+	overflow: hidden auto;
+}
+
+/* reminders */
+#Reminders .reminders-table td {
+	vertical-align: middle;
+}
+
+#Reminders .reminders-table td:first-child,
+#Reminders .reminders-table td:last-child {
+	width: 1%;
+	padding: 4px 8px;
+}
+
+#Reminders .reminders-table tr.off td:nth-child(2) strong,
+#Reminders .reminders-table tr.off .reminders-state {
+	opacity: .5;
+}
+
+#Reminders .reminders-table small {
+	color: var(--text-medium);
+	line-height: 1.8;
+}
+
+#Reminders .reminders-state {
+	width: 34%;
+	font-size: 11px;
+}
+
+#Reminders .reminders-next {
+	color: var(--sunflower);
+	white-space: nowrap;
+}
+
+#Reminders .reminders-next::before {
+	content: '\1F514\FE0E';
+	margin-right: 3px;
+}
+
+#Reminders .reminders-number,
+#Reminders .reminders-guild-hours {
+	width: 46px;
+	padding: 0 2px;
+	text-align: right;
+	background-color: var(--text-darker);
+	color: var(--beige);
+	border: 1px solid var(--border-table-bottom);
+}
+
+#Reminders select.reminders-number {
+	width: auto;
+	text-align: left;
+}
+
+/* push targets: one framed section per target */
+#Reminders .reminders-push-targets {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 8px 10px 10px;
+	border-top: 1px solid var(--border-table-bottom);
+}
+
+#Reminders .reminders-push-targets h2 {
+	margin: 0;
+	font-size: 13px;
+	color: var(--sunflower);
+}
+
+#Reminders .reminders-hint {
+	font-size: 11px;
+	color: var(--text-medium);
+}
+
+#Reminders .reminders-push-group {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 6px 8px 8px;
+	background-color: rgba(0, 0, 0, 0.18);
+	border: 1px solid var(--border-table-bottom);
+	border-radius: 4px;
+}
+
+/* the guild channel reaches everyone: set apart from the own targets */
+#Reminders .reminders-push-group[data-group="guild"] {
+	margin-top: 4px;
+	border-left: 3px solid var(--sunflower);
+}
+
+#Reminders .reminders-push-group h3 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 8px;
+	margin: 0;
+	font-size: 12px;
+}
+
+#Reminders .reminders-push-group h3 label {
+	font-size: 13px;
+	color: var(--sunflower);
+	font-weight: bold;
+}
+
+#Reminders .reminders-push-group h3 small {
+	font-weight: normal;
+	font-size: 11px;
+	color: var(--text-medium);
+}
+
+#Reminders .reminders-push-targets label {
+	cursor: help;
+	border-bottom: 1px dotted var(--text-medium);
+	justify-self: start;
+}
+
+/* label and field side by side */
+#Reminders .reminders-push-fields {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	align-items: center;
+	gap: 5px 10px;
+}
+
+#Reminders .reminders-push-fields label {
+	font-size: 12px;
+}
+
+#Reminders .reminders-push-targets input {
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+#Reminders .reminders-push-targets input.invalid {
+	border-color: var(--danger-red);
+	box-shadow: 0 0 3px var(--danger-red);
+}
+
+/* tests the own targets above it */
+#Reminders .reminders-push-actions {
+	display: flex;
+	justify-content: flex-end;
+}
+
+#Reminders .reminders-ntfy {
+	display: flex;
+	gap: 5px;
+}
+
+#Reminders .reminders-ntfy button {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
+#Reminders .reminders-qr {
+	display: none;
+	align-items: center;
+	gap: 10px;
+}
+
+#Reminders .reminders-qr.open {
+	display: flex;
+}
+
+#Reminders .reminders-qr svg {
+	flex: 0 0 auto;
+	border-radius: 4px;
+}
+
+#Reminders .reminders-phone {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+}
+
+#Reminders .reminders-phone .reminders-hint,
+#Reminders .reminders-phone-state {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 11px;
+}
+
+#Reminders .reminders-phone button {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
+#Reminders #reminders-guild input {
+	flex: 1 1 auto;
+}
+
+/* members need no FoE Helper */
+#Reminders .reminders-push-targets .reminders-guild-hint {
+	color: var(--sunflower);
+}
+
+/* settings of the guild channel admin */
+#Reminders .reminders-guild-admin {
+	font-size: 11px;
+}
+
+#Reminders .reminders-guild-admin:empty {
+	display: none;
+}
+
+#Reminders .reminders-push-targets .reminders-guild-admin label {
+	cursor: pointer;
+	border-bottom: 0;
+}
+
+#Reminders .reminders-push-targets .reminders-guild-admin input {
+	width: auto;
+	vertical-align: middle;
+}
+
+#Reminders .reminders-push-targets .reminders-guild-admin input.reminders-guild-hours {
+	width: 46px;
+}
+
+#Reminders .reminders-code {
+	font-family: monospace;
+	letter-spacing: 1px;
+	color: var(--sunflower);
+	white-space: nowrap;
+}

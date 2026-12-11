@@ -223,7 +223,7 @@ let GuildMemberStat = {
 	 * @returns {Promise<void>}
 	 */
 	checkForDB: async (playerID) => {
-		const DBName = `FoEToolbox2DB_GuildMemberStat_${playerID}`; // TOOLBOX: own name, the legacy DB is only read
+		const DBName = IndexDB.Name(playerID, 'GuildMemberStat');
 
 		GuildMemberStat.db = new Dexie(DBName);
 
@@ -245,7 +245,7 @@ let GuildMemberStat = {
 			forum: 'player_id'
 		});
 
-		await IndexDB.openWithLegacyCopy(GuildMemberStat.db, [`FoeHelperDB_GuildMemberStat_${playerID}`]); // TOOLBOX: one-time copy from the legacy DB, see toolbox-indexdb.js
+		await IndexDB.openWithLegacyCopy(GuildMemberStat.db, [`FoeHelperDB_GuildMemberStat_${playerID}`, `FHelper_GuildMemberStat_${playerID}`]); // TOOLBOX: one-time copy from the legacy DB, see toolbox-indexdb.js
 	},
 
 

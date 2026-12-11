@@ -101,18 +101,9 @@ function inject (loadBeta = false, extUrl = chrome.runtime.getURL(''), betaDate=
 	bv = bv !== null ? bv[1] : '';
 	// TOOLBOX-END
 
-	let   lng = chrome.i18n.getUILanguage();
+	// language file matching the browser language, English if there is none
+	let   lng = Languages.FromBrowser(chrome.i18n.getUILanguage());
 	const uLng = localStorage.getItem('user-language');
-
-	// we only need the first part
-	if (lng.indexOf('-') > 0) {
-		lng = lng.split('-')[0];
-	}
-
-	// is there a translation?
-	if (Languages.PossibleLanguages[lng] === undefined) {
-		lng = 'de'; // TOOLBOX: the toolbox only ships German
-	}
 
 	// TOOLBOX-BEGIN
 	// "user-language" lives in the game's localStorage and may have been set by another extension
