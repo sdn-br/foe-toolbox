@@ -1,5 +1,24 @@
 ## Changelog - Extension
 
+##### 2.4.0.0
+**FoE-Helfer**
+- Update auf FoE Helfer 5.0.2.0 (vorher 4.9.5.0)
+    - Neu: Push-Zentrale. Erinnerungen aufs Handy, an Discord oder ntfy (GEX, PvP-Arena, Ernte in Quanten-Invasion und Siedlung), dazu ein Gildenkanal für Fokus-Ziele und Rennen im GbG
+    - Neu: QI-Lagebild mit allen offenen Knoten der Quanten-Invasion, Fortschritt und beteiligten Spielern
+    - LG-Rechner: vergebene Plätze per Schloss reservieren, Powerleveln mit laufender Summe des Eigenanteils
+    - Investitionen: neuer Reiter „Abgeschlossene Stufen“
+    - GbG: Sektoren im Reiter „Fortschritt“ an Discord senden, Platzhalter #progress in Vorlagen, Fokus-Ziele auf Wunsch mit den gesperrten Sektoren, Sektor-Alarm mit Uhrzeit der Entsperrung
+    - Effizienzbewertung: Reiter „LG-Stufen“, benannte Profile, neue Spalte „Güter, ältere Zeitalter“
+    - Event-Cockpit: Quests in Kästen wie im Spiel, Tipps zur Aufgabe „Die Bevölkerung begeistert machen“
+    - Marktübersicht merkt sich die Filter
+    - Bugfixes u.a. für Blaue Galaxie, City Builder, Sektornamen im GbG, Statistiken und Markierungspfeile
+
+**Update**
+- Die Datenübernahme beim ersten Start liest auch die Daten des FoE Helfer ab 5.0.0.0
+
+**Bugfix**
+- Daten Export/Import zeigt wieder die Daten der Toolbox (Fehler seit 2.2.0.0)
+
 ##### 2.3.0.0
 **FoE-Helfer**
 - Update auf FoE Helfer 4.9.5.0 (vorher 4.8.7.0)
