@@ -2,8 +2,8 @@
 	"name": "__MSG_appName__",
 	"description": "__MSG_appDesc__",
 	"default_locale": "de",
-	"version": "2.3.0.0",
-	"version_name": "2.3.0.0 (5.0.2.0)",
+	"version": "2.4.0.0",
+	"version_name": "2.4.0.0 (5.0.2.0)",
 	"manifest_version": 3,
 	"permissions": [
 		"alarms",
